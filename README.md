@@ -57,6 +57,7 @@ On Claude Code older than 2.1.275: `/plugin marketplace add gridhopai/gpu-price-
 | `list_gpus` | Which GPU classes are on offer: VRAM, providers, machine sizes, cheapest on-demand and spot price. |
 | `price_history` | How the cheapest price of a class has moved, per day or per hour. |
 | `grid_carbon` | How clean and how expensive the electricity is on each power grid, now and at its best hour. |
+| `gpu_availability` | Whether a GPU class can be rented now and how that looked over the last week, from the providers that say so. |
 
 ### `find_offers`
 
@@ -70,13 +71,16 @@ On Claude Code older than 2.1.275: `/plugin marketplace add gridhopai/gpu-price-
 | `us_states` | Two-letter US state codes, e.g. `["TX", "CA"]`. Cloud regions count as the state the provider documents (AWS `us-east-1` is `VA`). |
 | `tier` | `datacenter` drops independent marketplace hosts. |
 | `max_price_hr` | Ceiling in USD per hour for the whole machine. |
-| `providers` | Any of `vastai`, `runpod`, `nebius`, `nebius_spot`, `coreweave`, `lambda`, `ovh`, `aws`, `aws_spot`, `azure`, `azure_spot`, `gcp_spot`. `aws`, `azure`, `nebius`, `coreweave`, `lambda` and `ovh` are on-demand prices; the `_spot` ones are spot prices. |
+| `providers` | Any of `vastai`, `runpod`, `nebius`, `nebius_spot`, `coreweave`, `lambda`, `ovh`, `verda`, `verda_spot`, `hyperstack`, `crusoe`, `hetzner`, `cloudrift`, `jarvislabs`, `jarvislabs_spot`, `aws`, `aws_spot`, `azure`, `azure_spot`, `gcp_spot`. `aws`, `azure`, `nebius`, `verda`, `coreweave`, `lambda`, `ovh`, `hyperstack`, `crusoe`, `hetzner`, `cloudrift` and `jarvislabs` are on-demand prices; the `_spot` ones are spot prices. |
 | `include_interruptible` | Omit for on-demand prices plus AWS, Azure, Google Cloud and Nebius spot. `true` adds marketplace minimum bids. `false` drops all spot, which removes Google Cloud entirely. |
 | `min_reliability` | Drop hosts below this provider reliability score. Default 0.9. |
+| `include_unverified` | `true` adds Vast.ai hosts that Vast.ai has not verified. Left out by default; many of the lowest marketplace prices come from them. |
+| `only_available` | `true` keeps only offers whose provider says a machine can be rented now (`availability` is `free_now`, `high`, `medium` or `low`). Providers that publish no availability are dropped. |
 | `max_carbon_g_kwh` | Only hosts on a grid at or below this carbon intensity. |
-| `sort_by` | `price` (default), `carbon`, or `total`: the cost of the whole job, the default once `data_at`, `data_gb` and `hours` are given. |
+| `sort_by` | `price` (default), `carbon`, or `total`: the cost of the whole job, the default once `hours` is given with `data_at` and `data_gb` or with `results_gb`. |
 | `data_at` | Where your dataset is now, as `cloud:region`: `aws:us-east-1`, `azure:eastus`, `gcp:us-central1`. Goes with `data_gb`. |
 | `data_gb` | Size of the dataset, GB. |
+| `results_gb` | Size of what comes back out of the machine (results, checkpoints), GB. Each offer then says what its provider charges to take it out. |
 | `hours` | How long you need the machine. |
 | `jobs`, `months` | How many times the data will be needed outside its cloud, and over how many months. Default 1 and 1. |
 | `limit` | Up to 50 offers. Default 10. |
@@ -103,7 +107,8 @@ One offer from a real answer to "cheapest RTX 4090 in the US" (15 November 2026)
   "carbon_lag_h": 48,
   "est_gco2_per_hr": 184,
   "grid_zone": "US-TEX-ERCO",
-  "carbon_uncertain": false
+  "carbon_uncertain": false,
+  "price_observed_at": "2026-11-15T14:00+00:00"
 }
 ```
 
@@ -113,10 +118,19 @@ One offer from a real answer to "cheapest RTX 4090 in the US" (15 November 2026)
 | `state` | US state of the host, two-letter code, where known. |
 | `tier` | `datacenter`, or `community` for an independent host on a marketplace. |
 | `reliability` | The provider's own score, 0 to 1. Empty where the provider publishes none. |
-| `stock` | RunPod only: its own stock level for that GPU and tier, `high`, `medium` or `low`. |
+| `verified` | `false` for a Vast.ai host that Vast.ai has not verified (only with `include_unverified`); `true` for a verified Vast.ai host or a cloud selling its own machines; empty where the provider publishes no such flag (RunPod). |
+| `stock` | RunPod: its own stock level for that GPU and tier, `high`, `medium` or `low`. CloudRift: `on_request` when CloudRift listed the model with no free node when its prices were read (`price_observed_at`); empty otherwise, which is not a promise of a free node. |
+| `availability` | What the provider itself says about a machine being free now, the same words for every provider: `free_now` (a Vast.ai listing, an idle machine), `high` / `medium` / `low` / `none` (RunPod's stock level, Nebius's capacity level), `on_request` (CloudRift listed the model with no free node), `unknown` (the provider publishes no availability, or the reading is more than a few hours old). A level is the provider's signal, not a promise that a launch will succeed. |
+| `availability_at` | When that reading was taken. Empty with `unknown`. |
 | `interruptible` | `true` for spot and bid prices: the machine can be taken back. |
-| `data_transfer` | With `data_at`: the route to this machine (`same_region`, `same_cloud` or `internet`), what one copy of the dataset costs, the price per GB, and the hours the copy takes at 1 Gbit/s. |
-| `job_total_usd` | With `hours` as well: machine hours plus the data transfer. |
+| `price_observed_at` | When the price was read from the provider: the snapshot time for marketplaces, up to about a day earlier for cloud price lists, which change rarely. |
+| `signup_url` | RunPod offers only: GridHop's RunPod referral link. See [How GridHop earns](#how-gridhop-earns). |
+| `source_url` | CloudRift offers only: CloudRift's console, linked at CloudRift's request. Not a referral link. |
+| `egress` | What the provider says about data out of its machines: `free`, `charged` (AWS, Azure, Google Cloud), `per_host` (Vast.ai), `quota` (OVHcloud in Singapore and Sydney) or `not_stated` (the provider's pages do not say; not the same as free). |
+| `bw_in_usd_tb`, `bw_out_usd_tb` | Vast.ai offers only: the host's own price for data in and out, USD per TB. |
+| `data_transfer` | With `data_at`: the route to this machine (`same_region`, `same_cloud` or `internet`), what one copy of the dataset costs, the price per GB, and the hours the copy takes at 1 Gbit/s. For a Vast.ai offer it includes the host's charge for data coming in (`ingress_usd`). |
+| `results_transfer` | With `results_gb`: the provider's `egress` terms and what taking that much out costs, or empty where the terms are not stated. |
+| `job_total_usd` | With `hours` as well: machine hours plus the data moved in and out. |
 | `break_even_hours` | Hours of running after which this offer's lower hourly price has paid for the move. Empty when it is not cheaper per hour than staying put. |
 | `carbon_g_kwh` | Grid carbon intensity, g CO₂eq per kWh. Empty where no open data covers the grid. |
 | `carbon_source` | `entsoe_gen` (Europe), `neso` (Great Britain) or `eia` (US). |
@@ -144,13 +158,27 @@ The answer also gives:
 
 Example: 5 TB in AWS `us-east-1`, an 8×H100 machine for 200 hours (26 November 2026). Staying on AWS: $55.04 an hour, $11,008. Nebius in Finland: $36 an hour plus $441 to move the data, $7,641, ahead after 23 hours. With 100 TB the move costs $7,812 and takes about 220 hours at 1 Gbit/s, and staying put is cheaper unless the job runs past 410 hours.
 
-These are list prices. Not counted: committed-use discounts, private interconnects, the clouds' free-egress programmes for customers who leave, storage at the destination, and bringing results back, all of which change the real bill. Copy time assumes one sustained speed; real links vary widely. Vast.ai hosts set their own bandwidth price, which is not in the data.
+Taking results out costs nothing at most GPU clouds. From their own pages (8 December 2026): CoreWeave, Crusoe, Hyperstack, Nebius, CloudRift and Hetzner say data in and out is free; OVHcloud too, except Singapore and Sydney (1,024 GB a month, then €0.069 per GB). AWS, Azure and Google Cloud charge their internet egress rate. Each Vast.ai host sets its own price per TB, both ways, and every Vast.ai offer carries it. RunPod, Lambda, Verda and Jarvis Labs do not say, so `results_transfer` leaves them empty rather than guess.
+
+These are list prices. Not counted: committed-use discounts, private interconnects, the clouds' free-egress programmes for customers who leave, and storage at the destination, all of which change the real bill. Copy time assumes one sustained speed; real links vary widely.
+
+When a Vast.ai listing tops a price ranking, a warning says how often the cheapest listing of that class was gone an hour later over the last week (for an RTX 4090, most hours): marketplace listings go fast.
 
 RTX 4090, 5090 and 3090 are consumer cards: only the marketplaces (Vast.ai, RunPod) rent them out, no cloud does. If you ask a cloud provider for one, or ask for a datacenter and none has it, the answer says so and adds `alternatives`: datacenter cards with at least as much memory (L4, A10, A6000, L40S and the like), cheapest first.
 
 ### `list_gpus`
 
 One optional argument, `vram_min` (GB). Returns one row per GPU class, cheapest first, with `vastai_machines_listed` (machines of that class free to rent on Vast.ai now) and `runpod_stock` where those providers list it.
+
+### `gpu_availability`
+
+One argument, `gpu_class`. For each matching class, what the providers that report availability say, now and over the last 7 days:
+
+- **Vast.ai**: machines listed now (each is an idle machine), the low, typical and high count over the week, the share of the time with at least one, the share of listings gone within an hour (rented or withdrawn), and how often the cheapest listing was gone within an hour. Hosts with reliability 0.9 or more that Vast.ai has verified.
+- **RunPod**: its stock level per tier now, and the share of the time at each level.
+- **Nebius**: its capacity advisor's level for on-demand and preemptible VMs now, and the share of the time at each level.
+
+Other providers publish prices without availability and are not covered.
 
 ### `price_history`
 
@@ -160,7 +188,7 @@ One optional argument, `vram_min` (GB). Returns one row per GPU class, cheapest 
 | `granularity` | `daily` (default) or `hourly` (last 72 hours). |
 | `days` | How far back, 1 to 90. Default 14. |
 
-Each point has the cheapest on-demand price seen, the typical one (median of that day's hourly lows), the cheapest AWS, Azure, Google Cloud or Nebius spot price, all per GPU, and how many hourly snapshots the day has. A summary gives the low, the high and the change over the period. Prices follow `find_offers`' defaults: no marketplace minimum bids, no hosts under 0.9 reliability. History starts 1 November 2026 and is hourly from 10 November.
+Each point has the cheapest on-demand price seen, the typical one (median of that day's lows across snapshots), the cheapest AWS, Azure, Google Cloud or Nebius spot price, all per GPU, and how much of the day has data (24 for a complete day). A summary gives the low, the high and the change over the period. Prices follow `find_offers`' defaults: no marketplace minimum bids, no hosts under 0.9 reliability. History starts 1 November 2026 and is hourly from 10 November.
 
 ### `grid_carbon`
 
@@ -175,22 +203,22 @@ Per grid: carbon intensity now and how old the reading is, the low and high of t
 
 ## Where the data comes from
 
-Refreshed every hour. Every result carries `observed_at`, the time of the snapshot.
+Every result carries `observed_at`, the time of the snapshot, and each offer its `price_observed_at`.
 
-- **Prices**: Vast.ai and RunPod public listings, Nebius spot prices from Nebius's public spot-price API and its on-demand list prices via the [SkyPilot catalog](https://github.com/skypilot-org/skypilot-catalog) (checked against Nebius's pricing page), CoreWeave on-demand list prices from its public pricing page, Lambda on-demand list prices via the SkyPilot catalog (checked daily against Lambda's pricing page), OVHcloud on-demand prices from its public order catalog (European prices converted from euros at the ECB rate), AWS EC2 on-demand price files and AWS spot prices via the SkyPilot catalog, the Azure Retail Prices API (pay-as-you-go and Spot), and Google Cloud's Billing Catalog (Spot; vCPU + memory + GPU, added up per machine type).
+- **Prices**: Vast.ai and RunPod public listings, Nebius spot prices from Nebius's public spot-price API and its on-demand list prices via the [SkyPilot catalog](https://github.com/skypilot-org/skypilot-catalog) (checked against Nebius's pricing page), CoreWeave on-demand list prices from its public pricing page, Lambda on-demand list prices via the SkyPilot catalog (checked daily against Lambda's pricing page), OVHcloud on-demand prices from its public order catalog (European prices converted from euros at the ECB rate), Verda (formerly DataCrunch) on-demand and spot prices from its public API, Hyperstack, Crusoe and Hetzner on-demand list prices from their public pricing pages, CloudRift on-demand prices from its public pricing page with CloudRift's permission ([console.cloudrift.ai](https://console.cloudrift.ai)), Jarvis Labs on-demand and spot prices from its public pricing page (its datacenters in India, priced in US dollars), AWS EC2 on-demand price files and AWS spot prices via the SkyPilot catalog, the Azure Retail Prices API (pay-as-you-go and Spot), and Google Cloud's Billing Catalog (Spot; vCPU + memory + GPU, added up per machine type).
 - **Carbon intensity**: computed from each grid's generation mix with IPCC lifecycle emission factors. Generation data: ENTSO-E Transparency Platform (Europe), NESO Carbon Intensity API (Great Britain, CC BY 4.0), US Energy Information Administration (US).
 
 ## What to keep in mind
 
 - **Prices are list prices at snapshot time**, before any fee, and they move. A marketplace machine can be rented by someone else a minute later.
 - **AWS, Azure and Nebius have both on-demand and spot prices; Google Cloud has spot only.** Its on-demand prices are not in the index yet, so every Google Cloud row is interruptible and `include_interruptible: false` returns none of them.
-- **Nebius spot prices move fast**: with demand, as often as every 15 minutes, several-fold within a day, and they can exceed the on-demand price. The index reads them once an hour.
-- **AWS spot prices are not live.** AWS has no key-less feed of current spot prices, so they come from the SkyPilot catalog, refreshed a few times a day: the cheapest availability zone of each region, up to about half a day old. (Until 16 November 2026 this index read an AWS feed that turned out to be frozen since 2024; those prices were wrong and have been removed from the history.)
+- **Nebius spot prices move fast**: with demand, as often as every 15 minutes, several-fold within a day, and they can exceed the on-demand price. A spot price in the index can be behind the current one.
+- **AWS spot prices are not live.** AWS has no key-less feed of current spot prices, so they come from the SkyPilot catalog, updated a few times a day: the cheapest availability zone of each region, up to most of a day old. (Until 16 November 2026 this index read an AWS feed that turned out to be frozen since 2024; those prices were wrong and have been removed from the history.)
 - **CoreWeave is on-demand only, whole 8-GPU nodes, with no region.** Its pricing page gives one price for all regions, so those rows have no country and no carbon value, and `region_filter` leaves them out. The spot prices on that page are updated by hand every few days, not a live market, so they are not in the index. A CoreWeave account is opened through its sales team.
 - **Lambda is on-demand list prices with no region.** Lambda charges the same in every region, and its instances are first come, first served and often sold out, so those rows say what a machine costs, not where one is free. They have no country and no carbon value, and `region_filter` leaves them out.
 - **OVHcloud's European prices have no country.** Its catalog gives one euro price for datacenters in several countries and does not say which datacenter sells which machine, so those rows have no country or carbon value and location filters leave them out. Rows from its US catalog are in the US. The dollar price of a European row moves a little from day to day with the exchange rate.
-- **Availability is known for two providers only.** Every Vast.ai row is a machine that can be rented now, and RunPod publishes a stock level (`stock`). AWS, Azure, Google Cloud, CoreWeave, Lambda, Nebius and OVHcloud publish prices without saying whether a machine is free.
-- **Cloud rows are list prices, not machines confirmed free.** On AWS and Azure the large GPU types usually need a quota increase first, and Azure Spot capacity can be unavailable. Some Azure sizes are left out until their GPU count is confirmed (NCads A10 v4, RTX PRO 6000, GB200), as are sizes with a fraction of a GPU.
+- **Availability is known for three providers only.** Every Vast.ai row is a machine that can be rented now, RunPod publishes a stock level and Nebius a capacity level (`availability`). CloudRift says whether a node is free, but its capacity changes live and GridHop's copy is not, so its rows are at best on request. AWS, Azure, Google Cloud, CoreWeave, Lambda, OVHcloud and the others publish prices without saying whether a machine is free.
+- **Cloud rows are list prices, not machines confirmed available.** On AWS and Azure the large GPU types usually need a quota increase first, and Azure Spot capacity can be unavailable. Some Azure sizes are left out until their GPU count is confirmed (NCads A10 v4, RTX PRO 6000, GB200), as are sizes with a fraction of a GPU.
 - **Google Cloud rows are what a machine would cost, not proof it is available.** Spot GPU capacity is often unavailable; the tool says so when it shows those rows.
 - **Marketplace bid prices are minimum bids**, a floor rather than the price of keeping the machine, so they are left out unless you ask for them.
 - **Carbon values cover about half of the offers**: Europe, Great Britain and most US states. Elsewhere the field is empty rather than guessed.
@@ -204,6 +232,10 @@ Refreshed every hour. Every result carries `observed_at`, the time of the snapsh
 
 To see whether the server works and what people look for, each request is logged with: the name and version your agent reports for itself, the country Cloudflare saw the request come from, the tool called, its arguments, and the outcome. **No IP address, account, or anything else that identifies a person is stored.**
 
+## How GridHop earns
+
+The server is free. RunPod offers carry a `signup_url`: GridHop's referral link to RunPod (through `gridhop.dev/go/runpod`, which counts clicks with no data about the visitor). If a new RunPod user signs up through it, GridHop gets a share of what they spend there for a few months. The link is added to RunPod's offers wherever they rank; it does not change which offers are returned, their order or their prices. No other provider pays GridHop.
+
 ## Limits
 
 60 requests a minute per client. Beyond that the server answers `429` with a `Retry-After` header. A normal agent session uses a handful.
@@ -214,7 +246,7 @@ Early and free. The server may change; breaking changes will get a new path (`/v
 
 ## What comes next: GridHop
 
-This index is the first public piece of GridHop, a broker for AI agents. Your agent hands over a GPU job with a budget and a deadline; GridHop picks the machine and the hour across marketplaces, runs it, and returns the results. One prepaid balance, spend caps enforced on our side, scheduling by price and by grid carbon.
+This index is the first public piece of GridHop, a broker for AI agents. Not open yet: your agent will hand over a GPU job with a budget and a deadline, and GridHop will pick the machine and the hour across marketplaces, run it, and return the results, with spend caps enforced on our side, the provider chosen by price and the hour by grid carbon.
 
 It is not open yet. **[Join the waitlist](https://gridhop.dev/waitlist?src=github)** to hear when it is, and to tell us what you would run.
 
