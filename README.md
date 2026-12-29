@@ -6,7 +6,7 @@ A free, read-only [MCP](https://modelcontextprotocol.io) server that tells an AI
 
 Prices, availability, history and carbon need no account, no API key and nothing to install. Whole-job cost (moving your dataset in and the results out) needs a free GridHop account: see [Whole-job cost](#whole-job-cost-sign-in-once). It cannot rent anything; it only answers questions.
 
-Want your agent to actually run the job, not just price it? That is [GridHop](https://gridhop.dev/waitlist?src=github), coming next. [Join the waitlist](https://gridhop.dev/waitlist?src=github).
+Want your agent to actually run the job, not just price it? That is [GridHop](https://gridhop.dev/?src=github), coming next. [Talk to us](https://gridhop.dev/contact?src=github).
 
 ```
 https://gridhop.dev/v1/mcp
@@ -263,7 +263,7 @@ Early and free. The server may change; breaking changes will get a new path (`/v
 
 This index is the first public piece of GridHop, a broker for AI agents. Not open yet: your agent will hand over a GPU job with a budget and a deadline, and GridHop will pick the machine and the hour across marketplaces, run it, and return the results, with spend caps enforced on our side, the provider chosen by price and the hour by grid carbon.
 
-It is not open yet. **[Join the waitlist](https://gridhop.dev/waitlist?src=github)** to hear when it is, and to tell us what you would run.
+It is not open yet. **[Talk to us](https://gridhop.dev/contact?src=github)** if you want to be among the first, and tell us what you would run.
 
 ## Licence
 
