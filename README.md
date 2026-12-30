@@ -49,6 +49,19 @@ claude mcp add --transport http gridhop https://gridhop.dev/v1/mcp/account --hea
 
 `/v1/mcp/account` answers 401 with OAuth protected-resource metadata (RFC 9728), so clients that sign in by OAuth find the sign-in on their own.
 
+### From a script: the HTTP API
+
+The same search answers a plain HTTP request with JSON, no MCP client needed. It takes a key from [your account page](https://gridhop.dev/account); a free account will do.
+
+```
+curl -s -G https://gridhop.dev/v1/offers \
+  -H 'Authorization: Bearer YOUR_KEY' \
+  -d gpu_class=RTX5090 -d hours=2 -d disk_gb=40 \
+  -d min_cpu_cores=8 -d exclude_countries=CN,VN
+```
+
+Parameters are the arguments of [`find_offers`](#find_offers); lists take commas. The answer is the tool's result. `hours` alone adds `job_total_usd` (machine and disk) and ranks by it. A search with `hours`, `data_at` or `results_gb` counts as a whole-job cost: 50 a month free, no monthly limit on Pro. Errors are `{"error": {"code", "message"}}` with status 400, 401, 429 or 503.
+
 ## What you can ask
 
 - "What's the cheapest RTX 4090 I can rent right now?"
@@ -88,6 +101,10 @@ claude mcp add --transport http gridhop https://gridhop.dev/v1/mcp/account --hea
 | `providers` | Any of `vastai`, `runpod`, `nebius`, `nebius_spot`, `coreweave`, `lambda`, `ovh`, `verda`, `verda_spot`, `hyperstack`, `crusoe`, `hetzner`, `cloudrift`, `jarvislabs`, `jarvislabs_spot`, `oci`, `aws`, `aws_spot`, `azure`, `azure_spot`, `gcp_spot`. `aws`, `azure`, `nebius`, `verda`, `coreweave`, `lambda`, `ovh`, `hyperstack`, `crusoe`, `hetzner`, `cloudrift`, `jarvislabs` and `oci` (Oracle Cloud) are on-demand prices; the `_spot` ones are spot prices. |
 | `include_interruptible` | Omit for on-demand prices plus AWS, Azure, Google Cloud and Nebius spot. `true` adds marketplace minimum bids. `false` drops all spot, which removes Google Cloud entirely. |
 | `min_reliability` | Drop hosts below this provider reliability score. Default 0.9. |
+| `min_cpu_cores` | Drop machines with fewer CPU cores. Only Vast.ai states it per machine; other offers are kept and named in a warning. |
+| `disk_gb` | Disk the job needs, GB. Drops Vast.ai machines with less, and adds `storage`: what that disk costs. |
+| `min_download_mbps` | Drop machines measured below this download speed, Mbit/s. Vast.ai only; offers with no figure are kept. |
+| `exclude_countries` | Two-letter codes of countries to leave out, e.g. `["CN", "VN"]`. Offers with no location are kept and named in a warning. |
 | `include_unverified` | `true` adds Vast.ai hosts that Vast.ai has not verified. Left out by default; many of the lowest marketplace prices come from them. |
 | `only_available` | `true` keeps only offers whose provider says a machine can be rented now (`availability` is `free_now`, `high`, `medium` or `low`). Providers that publish no availability are dropped. |
 | `max_carbon_g_kwh` | Only hosts on a grid at or below this carbon intensity. |
@@ -143,9 +160,11 @@ One offer from a real answer to "cheapest RTX 4090 in the US" (15 November 2026)
 | `egress` | What the provider says about data out of its machines: `free`, `charged` (AWS, Azure, Google Cloud), `per_host` (Vast.ai), `quota` (Oracle Cloud, and OVHcloud in Singapore and Sydney) or `not_stated` (the provider's pages do not say; not the same as free). |
 | `bw_in_usd_tb`, `bw_out_usd_tb` | Vast.ai offers only: the host's own price for data in and out, USD per TB. |
 | `download_mbps` | Vast.ai offers only, where known: the machine's own download speed as Vast.ai measured it, Mbit/s. |
+| `cpu_cores`, `disk_available_gb`, `storage_usd_gb_month` | Vast.ai offers only: the machine's CPU cores, free disk, and the host's price for disk. |
+| `storage` | With `disk_gb`: what that disk adds per hour and, with `hours`, for the job. `terms` is `per_host` (Vast.ai, beyond the 8 GB in its price per hour), `listed` (RunPod) or `not_stated`. |
 | `data_transfer` | With `data_at`: the route to this machine (`same_region`, `same_cloud` or `internet`), what one copy of the dataset costs, the price per GB, and the `hours` the copy takes. `gbps` is the speed that assumes and `speed` where it comes from: `host`, the Vast.ai machine's own measured download speed, or `assumed`, 1 Gbit/s, since the other providers publish none. For a Vast.ai offer it includes the host's charge for data coming in (`ingress_usd`). |
 | `results_transfer` | With `results_gb`: the provider's `egress` terms and what taking that much out costs, or empty where the terms are not stated. |
-| `job_total_usd` | With `hours` as well: machine hours plus the data moved in and out. |
+| `job_total_usd` | With `hours` as well: machine hours plus the data moved in and out, and the disk with `disk_gb`. |
 | `break_even_hours` | Hours of running after which this offer's lower hourly price has paid for the move. Empty when it is not cheaper per hour than staying put. |
 | `carbon_g_kwh` | Grid carbon intensity, g CO₂eq per kWh. Empty where no open data covers the grid. |
 | `carbon_source` | `entsoe_gen` (Europe), `neso` (Great Britain) or `eia` (US). |
