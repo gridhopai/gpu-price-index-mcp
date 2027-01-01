@@ -60,7 +60,7 @@ curl -s -G https://gridhop.dev/v1/offers \
   -d min_cpu_cores=8 -d exclude_countries=CN,VN
 ```
 
-Parameters are the arguments of [`find_offers`](#find_offers); lists take commas. The answer is the tool's result. `hours` alone adds `job_total_usd` (machine and disk) and ranks by it. A search with `hours`, `data_at` or `results_gb` counts as a whole-job cost: 50 a month free, no monthly limit on Pro. Errors are `{"error": {"code", "message"}}` with status 400, 401, 429 or 503.
+Parameters are the arguments of [`find_offers`](#find_offers); lists take commas. The answer is the tool's result. `hours` alone adds `job_total_usd` (machine and disk) and ranks by it. On a free account the answer has `job_costs_left`, the whole-job costs left this month. A search with `hours`, `data_at` or `results_gb` counts as a whole-job cost: 50 a month free, no monthly limit on Pro. Errors are `{"error": {"code", "message"}}` with status 400, 401, 429 or 503.
 
 ## What you can ask
 
@@ -104,6 +104,8 @@ Parameters are the arguments of [`find_offers`](#find_offers); lists take commas
 | `min_cpu_cores` | Drop machines with fewer CPU cores. Only Vast.ai states it per machine; other offers are kept and named in a warning. |
 | `disk_gb` | Disk the job needs, GB. Drops Vast.ai machines with less, and adds `storage`: what that disk costs. |
 | `min_download_mbps` | Drop machines measured below this download speed, Mbit/s. Vast.ai only; offers with no figure are kept. |
+| `min_dlperf` | Drop machines below this DLPerf score, Vast.ai's own estimate of deep-learning speed for all the offer's GPUs together. Vast.ai only; offers with no score are kept. |
+| `min_cuda` | Drop machines whose driver supports only an older CUDA version, e.g. `12.8`. Vast.ai only; offers with no figure are kept. |
 | `exclude_countries` | Two-letter codes of countries to leave out, e.g. `["CN", "VN"]`. Offers with no location are kept and named in a warning. |
 | `include_unverified` | `true` adds Vast.ai hosts that Vast.ai has not verified. Left out by default; many of the lowest marketplace prices come from them. |
 | `only_available` | `true` keeps only offers whose provider says a machine can be rented now (`availability` is `free_now`, `high`, `medium` or `low`). Providers that publish no availability are dropped. |
@@ -165,6 +167,9 @@ One offer from a real answer to "cheapest RTX 4090 in the US" (15 November 2026)
 | `data_transfer` | With `data_at`: the route to this machine (`same_region`, `same_cloud` or `internet`), what one copy of the dataset costs, the price per GB, and the `hours` the copy takes. `gbps` is the speed that assumes and `speed` where it comes from: `host`, the Vast.ai machine's own measured download speed, or `assumed`, 1 Gbit/s, since the other providers publish none. For a Vast.ai offer it includes the host's charge for data coming in (`ingress_usd`). |
 | `results_transfer` | With `results_gb`: the provider's `egress` terms and what taking that much out costs, or empty where the terms are not stated. |
 | `job_total_usd` | With `hours` as well: machine hours plus the data moved in and out, and the disk with `disk_gb`. |
+| `job_total_missing` | With `job_total_usd`: the costs it leaves out because the provider gives no figure (`storage`, `results_transfer`, `data_in`). Empty when everything asked for is counted. |
+| `dlperf`, `cuda_max` | Vast.ai only: its DLPerf score, and the highest CUDA version the driver supports. |
+| `offer_id`, `machine_id` | [Pro](https://gridhop.dev/pricing) accounts, Vast.ai only: Vast.ai's own ids. The offer's changes when it is listed again, so check it at Vast.ai before renting. |
 | `break_even_hours` | Hours of running after which this offer's lower hourly price has paid for the move. Empty when it is not cheaper per hour than staying put. |
 | `carbon_g_kwh` | Grid carbon intensity, g CO₂eq per kWh. Empty where no open data covers the grid. |
 | `carbon_source` | `entsoe_gen` (Europe), `neso` (Great Britain) or `eia` (US). |
@@ -196,7 +201,7 @@ Taking results out costs nothing at most GPU clouds. From their own pages (8 Dec
 
 These are list prices. Not counted: committed-use discounts, private interconnects, the clouds' free-egress programmes for customers who leave, and storage at the destination, all of which change the real bill. Copy time assumes one sustained speed; real links vary widely.
 
-When a Vast.ai listing tops a price ranking, a warning says that its machines are rented and listed all the time and that its search shows a changing part of them.
+Vast.ai's search returns only part of the machines that match, so its rows are a sample: it may have more, and cheaper, than are listed. A warning says so whenever they are in the results.
 
 RTX 4090, 5090 and 3090 are consumer cards: only the marketplaces (Vast.ai, RunPod) rent them out, no cloud does. If you ask a cloud provider for one, or ask for a datacenter and none has it, the answer says so and adds `alternatives`: datacenter cards with at least as much memory (L4, A10, A6000, L40S and the like), cheapest first.
 
