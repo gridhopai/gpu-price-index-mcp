@@ -158,7 +158,7 @@ One offer from a real answer to "cheapest RTX 4090 in the US" (15 November 2026)
 | `availability_at` | When that reading was taken. Empty with `unknown`. |
 | `interruptible` | `true` for spot and bid prices: the machine can be taken back. |
 | `price_observed_at` | When the price was read from the provider: up to about a day earlier for cloud price lists, which change rarely. |
-| `signup_url` | RunPod offers only: GridHop's RunPod referral link. See [How GridHop earns](#how-gridhop-earns). |
+| `signup_url` | RunPod and Vast.ai offers only: GridHop's referral link to that provider. See [How GridHop earns](#how-gridhop-earns). |
 | `source_url` | CloudRift offers only: CloudRift's console, linked at CloudRift's request. Not a referral link. |
 | `egress` | What the provider says about data out of its machines: `free`, `charged` (AWS, Azure, Google Cloud), `per_host` (Vast.ai), `quota` (Oracle Cloud, and OVHcloud in Singapore and Sydney) or `not_stated` (the provider's pages do not say; not the same as free). |
 | `bw_in_usd_tb`, `bw_out_usd_tb` | Vast.ai offers only: the host's own price for data in and out, USD per TB. |
@@ -274,7 +274,7 @@ To see whether the server works and what people look for, each request is logged
 
 ## How GridHop earns
 
-The server is free. RunPod offers carry a `signup_url`: GridHop's referral link to RunPod (through `gridhop.dev/go/runpod`, which counts clicks with no data about the visitor). If a new RunPod user signs up through it, GridHop gets a share of what they spend there for a few months. The link is added to RunPod's offers wherever they rank; it does not change which offers are returned, their order or their prices. No other provider pays GridHop.
+The server is free. RunPod and Vast.ai offers carry a `signup_url`: GridHop's referral link to that provider (through `gridhop.dev/go/runpod` or `gridhop.dev/go/vastai`, which count clicks with no data about the visitor). If a new user signs up through it, GridHop gets a share of what they spend there. The link is added to those offers wherever they rank; it does not change which offers are returned, their order or their prices. No other provider pays GridHop.
 
 ## Limits
 
