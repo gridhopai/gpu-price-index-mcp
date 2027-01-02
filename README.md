@@ -109,12 +109,13 @@ Parameters are the arguments of [`find_offers`](#find_offers); lists take commas
 | `exclude_countries` | Two-letter codes of countries to leave out, e.g. `["CN", "VN"]`. Offers with no location are kept and named in a warning. |
 | `include_unverified` | `true` adds Vast.ai hosts that Vast.ai has not verified. Left out by default; many of the lowest marketplace prices come from them. |
 | `only_available` | `true` keeps only offers whose provider says a machine can be rented now (`availability` is `free_now`, `high`, `medium` or `low`). Providers that publish no availability are dropped. |
+| `network` | The network between servers, for training across several machines. `multi_node` keeps machine types whose provider states a cluster network, `infiniband` only InfiniBand. Default `any`. Machines whose network is not stated are dropped. |
 | `max_carbon_g_kwh` | Only hosts on a grid at or below this carbon intensity. |
 | `sort_by` | `price` (default), `carbon`, or `total`: the cost of the whole job, the default once `hours` is given with `data_at` and `data_gb` or with `results_gb`. |
 | `data_at` | Where your dataset is now, as `cloud:region`: `aws:us-east-1`, `azure:eastus`, `gcp:us-central1`. Goes with `data_gb`. Needs a free account. |
 | `data_gb` | Size of the dataset, GB. |
 | `results_gb` | Size of what comes back out of the machine (results, checkpoints), GB. Each offer then says what its provider charges to take it out. Needs a free account. |
-| `hours` | How long you need the machine. |
+| `hours` | How long you need the machine. In the MCP tool it gives a job total only together with `results_gb` (0 is fine) or `data_at`; the HTTP API gives one with `hours` alone. |
 | `jobs`, `months` | How many times the data will be needed outside its cloud, and over how many months. Default 1 and 1. |
 | `limit` | Up to 50 offers. Default 10. |
 
@@ -153,10 +154,10 @@ One offer from a real answer to "cheapest RTX 4090 in the US" (15 November 2026)
 | `reliability` | The provider's own score, 0 to 1. Empty where the provider publishes none. |
 | `verified` | `false` for a Vast.ai host that Vast.ai has not verified (only with `include_unverified`); `true` for a verified Vast.ai host or a cloud selling its own machines; empty where the provider publishes no such flag (RunPod). |
 | `stock` | RunPod: its own stock level for that GPU and tier, `high`, `medium` or `low`. CloudRift: `on_request` when CloudRift listed the model with no free node when its prices were read (`price_observed_at`); empty otherwise, which is not a promise of a free node. |
-| `availability` | What the provider itself says about a machine being free now, the same words for every provider: `free_now` (a Vast.ai listing, an idle machine), `high` / `medium` / `low` / `none` (RunPod's stock level, Nebius's capacity level), `on_request` (CloudRift listed the model with no free node), `unknown` (the provider publishes no availability, or the reading is more than a few hours old). A level is the provider's signal, not a promise that a launch will succeed. |
+| `availability` | What the provider itself says about a machine being free now, the same words for every provider: `free_now` (a Vast.ai listing, idle when it was read: it can be rented by someone else within minutes, so check it before renting), `high` / `medium` / `low` / `none` (RunPod's stock level, Nebius's capacity level), `on_request` (CloudRift listed the model with no free node), `unknown` (the provider publishes no availability, or the reading is more than a few hours old). A level is the provider's signal, not a promise that a launch will succeed. |
 | `availability_at` | When that reading was taken. Empty with `unknown`. |
 | `interruptible` | `true` for spot and bid prices: the machine can be taken back. |
-| `price_observed_at` | When the price was read from the provider: the snapshot time for marketplaces, up to about a day earlier for cloud price lists, which change rarely. |
+| `price_observed_at` | When the price was read from the provider: up to about a day earlier for cloud price lists, which change rarely. |
 | `signup_url` | RunPod offers only: GridHop's RunPod referral link. See [How GridHop earns](#how-gridhop-earns). |
 | `source_url` | CloudRift offers only: CloudRift's console, linked at CloudRift's request. Not a referral link. |
 | `egress` | What the provider says about data out of its machines: `free`, `charged` (AWS, Azure, Google Cloud), `per_host` (Vast.ai), `quota` (Oracle Cloud, and OVHcloud in Singapore and Sydney) or `not_stated` (the provider's pages do not say; not the same as free). |
